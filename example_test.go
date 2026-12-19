@@ -30,7 +30,7 @@ func ExampleGetenvSlice() {
 	os.Setenv("BAZ", "123,456")
 	os.Setenv("ERR", "string")
 
-	fmt.Println(env.GetenvSlice[string]("FOO", ",")) // Default delim is ","
+	fmt.Println(env.GetenvSlice[string]("FOO", ",")) // Default delimiter is ","
 	fmt.Println(env.GetenvSlice[string]("BAR", "|")) // Custom delimiter
 	fmt.Println(env.GetenvSlice[int]("BAZ", ""))
 	fmt.Println(env.GetenvSlice[int]("ERR", ""))
@@ -47,8 +47,8 @@ func ExampleGetenvMap() {
 	os.Setenv("BAZ", "key1=123,key2=456")
 	os.Setenv("ERR", "key=string")
 
-	fmt.Println(env.GetenvMap[string]("FOO", "", ""))   // Default delimiter "," and seperator "="
-	fmt.Println(env.GetenvMap[string]("BAR", "|", ":")) // Custom delimiter and seperator
+	fmt.Println(env.GetenvMap[string]("FOO", "", ""))   // Default delimiter "," and separator "="
+	fmt.Println(env.GetenvMap[string]("BAR", "|", ":")) // Custom delimiter and separator
 	fmt.Println(env.GetenvMap[int]("BAZ", "", ""))
 	fmt.Println(env.GetenvMap[int]("ERR", "", ""))
 	// Output:
@@ -69,8 +69,8 @@ func ExampleSubst() {
 	b2, err := env.Subst([]byte(`\$\{\$\{BAR\}\}=\$\{FOO\}=${${BAR}}`))
 	fmt.Println(string(b2), err)
 
-	b3, err := env.Subst([]byte(`\$\{\$\{\$\{BAZ\}\}\}=\$\{\$\{BAR\}\}=\$\{FOO\}=${${${BAZ}}}`)) // Resplve nested env.
-	fmt.Println(string(b3), err)                                                                 // Nested env is not supported.
+	b3, err := env.Subst([]byte(`\$\{\$\{\$\{BAZ\}\}\}=\$\{\$\{BAR\}\}=\$\{FOO\}=${${${BAZ}}}`)) // Resolve nested expressions.
+	fmt.Println(string(b3), err)                                                                 // Escaped expressions are kept as is.
 
 	// Output:
 	// ${FOO}=foo <nil>

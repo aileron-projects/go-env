@@ -15,7 +15,7 @@ var (
 	Profile        = os.Getenv("ENV_ACTIVE_PROFILE")
 )
 
-// Envs contains auto loaded environmental variables.
+// Envs contains the environment variables loaded automatically.
 var Envs map[string]string = nil
 
 // FileNotFound optionally handles the case of file not found.

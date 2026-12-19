@@ -11,7 +11,7 @@ import (
 )
 
 // lookupEnv retrieves the value of the environment variable named by the key.
-// It returns false and empty string if no values found for the key.
+// It returns an empty string and false if the key is not found.
 // It checks the priority map and returns the value if found
 // before calling [os.LookupEnv].
 func lookupEnv(key string, priority map[string]string) (string, bool) {
@@ -23,8 +23,8 @@ func lookupEnv(key string, priority map[string]string) (string, bool) {
 	return os.LookupEnv(key)
 }
 
-// validParamName returns if the parameter name, or enviromental name
-// is valid pattern or not.
+// validParamName returns an error if the parameter name
+// contains an invalid character.
 func validParamName(s string) error {
 	for i := 0; i < len(s); i++ {
 		if !validChar(s[i]) {
@@ -79,7 +79,7 @@ func env02(p, w string, priority map[string]string) (string, error) {
 	if v == "" { // parameter set but null
 		return w, nil
 	}
-	return v, nil // parameter set not null
+	return v, nil // parameter set and not null
 }
 
 // env03 returns the value of:
@@ -101,7 +101,7 @@ func env03(p, w string, priority map[string]string) (string, error) {
 	if v == "" { // parameter set but null
 		return "", nil
 	}
-	return v, nil // parameter set not null
+	return v, nil // parameter set and not null
 }
 
 // env04 returns the value of:
@@ -123,7 +123,7 @@ func env04(p, w string, priority map[string]string) (string, error) {
 	if v == "" { // parameter set but null
 		return w, os.Setenv(p, w)
 	}
-	return v, nil // parameter set not null
+	return v, nil // parameter set and not null
 }
 
 // env05 returns the value of:
@@ -145,7 +145,7 @@ func env05(p, w string, priority map[string]string) (string, error) {
 	if v == "" { // parameter set but null
 		return "", nil
 	}
-	return v, nil // parameter set not null
+	return v, nil // parameter set and not null
 }
 
 // env06 returns the value of:
@@ -167,7 +167,7 @@ func env06(p, _ string, priority map[string]string) (string, error) {
 	if v == "" {
 		return "", substitutionError(pattern, p, "parameter set but null")
 	}
-	return v, nil // parameter set not empty
+	return v, nil // parameter set and not null
 }
 
 // env07 returns the value of:
@@ -189,7 +189,7 @@ func env07(p, _ string, priority map[string]string) (string, error) {
 	if v == "" { // parameter set but null
 		return "", nil
 	}
-	return v, nil // parameter set not null
+	return v, nil // parameter set and not null
 }
 
 // env08 returns the value of:
@@ -205,13 +205,13 @@ func env08(p, w string, priority map[string]string) (string, error) {
 		return "", syntaxError(err, pattern, p, "")
 	}
 	v, ok := lookupEnv(p, priority)
-	if !ok { // parameter is not set
+	if !ok { // parameter unset
 		return "", nil
 	}
 	if v == "" { // parameter set but null
 		return "", nil
 	}
-	return w, nil // parameter set not null
+	return w, nil // parameter set and not null
 }
 
 // env09 returns the value of:
@@ -233,7 +233,7 @@ func env09(p, w string, priority map[string]string) (string, error) {
 	if v == "" { // parameter set but null
 		return w, nil
 	}
-	return w, nil // parameter set not null
+	return w, nil // parameter set and not null
 }
 
 // env10 returns the value of:
@@ -245,7 +245,7 @@ func env10(p, o string, priority map[string]string) (string, error) {
 	}
 	offset, err := strconv.Atoi(o)
 	if err != nil {
-		return "", syntaxError(err, pattern, p, "parseing offset")
+		return "", syntaxError(err, pattern, p, "parsing offset")
 	}
 	v, _ := lookupEnv(p, priority)
 	r := []rune(v)
@@ -267,11 +267,11 @@ func env11(p, o, l string, priority map[string]string) (string, error) {
 	}
 	offset, err := strconv.Atoi(o)
 	if err != nil {
-		return "", syntaxError(err, pattern, p, "parseing offset")
+		return "", syntaxError(err, pattern, p, "parsing offset")
 	}
 	length, err := strconv.Atoi(l)
 	if err != nil {
-		return "", syntaxError(err, pattern, p, "parseing length")
+		return "", syntaxError(err, pattern, p, "parsing length")
 	}
 	v, _ := lookupEnv(p, priority)
 	if offset < 0 {
@@ -298,7 +298,7 @@ func env12(p string, priority map[string]string) (string, error) {
 		return "", syntaxError(err, pattern, p, "")
 	}
 	names := []string{}
-	for k, _ := range priority {
+	for k := range priority {
 		if strings.HasPrefix(k, p) {
 			names = append(names, k)
 		}
@@ -309,7 +309,7 @@ func env12(p string, priority map[string]string) (string, error) {
 		}
 	}
 	slices.Sort(names)
-	names = slices.Compact(names) // Remove duplications.
+	names = slices.Compact(names) // Remove duplicates.
 	return strings.Join(names, " "), nil
 }
 
@@ -320,7 +320,7 @@ func env13(p string, priority map[string]string) (string, error) {
 	if err := validParamName(p); err != nil {
 		return "", syntaxError(err, pattern, p, "")
 	}
-	return env12(p, priority) // Fallback
+	return env12(p, priority) // Fall back.
 }
 
 // env14 returns the value of:
@@ -341,7 +341,7 @@ func env15(p, w string, priority map[string]string) (string, error) {
 	if err := validParamName(p); err != nil {
 		return "", syntaxError(err, pattern, p, "")
 	}
-	return env16(p, w, priority) // Fallback.
+	return env16(p, w, priority) // Fall back.
 }
 
 // env16 returns the value of:
@@ -370,7 +370,7 @@ func env17(p, w string, priority map[string]string) (string, error) {
 	if err := validParamName(p); err != nil {
 		return "", syntaxError(err, pattern, p, "")
 	}
-	return env18(p, w, priority) // Fallback.
+	return env18(p, w, priority) // Fall back.
 }
 
 // env18 returns the value of:

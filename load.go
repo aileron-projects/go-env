@@ -9,10 +9,10 @@ import (
 	"strconv"
 )
 
-// Load loads environmental variables from files.
+// Load loads environment variables from files.
 // It sets parsed values with [os.Setenv].
 // Duplicated keys are always overwritten.
-// See [Parse] for file formats and [Resolve] for enviromental variable expressions.
+// See [Parse] for the file format and [Resolve] for variable expressions.
 func Load(files ...string) (map[string]string, error) {
 	readers := make([]io.Reader, 0, len(files))
 	for _, f := range files {
@@ -26,7 +26,7 @@ func Load(files ...string) (map[string]string, error) {
 	return LoadReaders(readers...)
 }
 
-// LoadReaders loads environmental variables from files.
+// LoadReaders loads environment variables from readers.
 // It sets parsed values with [os.Setenv].
 // Duplicated keys are always overwritten.
 func LoadReaders(readers ...io.Reader) (map[string]string, error) {
@@ -46,10 +46,12 @@ func LoadReaders(readers ...io.Reader) (map[string]string, error) {
 	return m, nil
 }
 
-// Parse parses environmental variable from the given bytes.
-// Typically Parse parses variables from files such as .env file.
-// Parse resolves embedded environmental variables in the b.
+// Parse parses environment variables from the given bytes.
+// Typically, b is the content of a file such as a .env file.
+// Parse resolves variable expressions embedded in b.
 // See [Resolve] for expressions.
+// Note that ${parameter:=word} and ${parameter=word} assign the word
+// with [os.Setenv] even in Parse.
 //
 // References:
 //   - https://github.com/joho/godotenv
@@ -58,8 +60,8 @@ func LoadReaders(readers ...io.Reader) (map[string]string, error) {
 // Input specifications:
 //
 //	Single line:
-//		# Single quotes and double quotes are removed if entire value is enclosed.
-//		# "export" can be placed before env name.
+//		# Single quotes and double quotes are removed if the entire value is enclosed.
+//		# "export" can be placed before the name.
 //		FOO=BAR          >> BAR
 //		FOO="BAR"        >> BAR
 //		FOO='BAR'        >> BAR
@@ -70,41 +72,41 @@ func LoadReaders(readers ...io.Reader) (map[string]string, error) {
 //	Multiple lines:
 //		# The following definition of FOO results in "BARBAZ".
 //		# Line breaks of LF and CRLF are removed.
-//		# BOTH single quotes and double quotes can be used to enclose multiple lines.
+//		# Both single quotes and double quotes can be used to enclose multiple lines.
 //		FOO="
 //		BAR
 //		BAZ
 //		"
 //
 //	Comments:
-//		# Sharp '#' can be used for commenting.
-//		# It must not be in the scope of single quotes and double quotes.
-//		# It must have at least 1 white space before '#' if the comment is inlined.
-//		# comment            >> Comment is appropriately parsed.
-//		FOO=BAR # comment    >> Comment is appropriately parsed.
-//		FOO=BAR# comment     >> '#' is not parsed as comment. It considered as a part of value.
+//		# '#' starts a comment.
+//		# It is not treated as a comment inside single or double quotes.
+//		# An inline comment must be preceded by at least one space or tab.
+//		# comment            >> The line is ignored.
+//		FOO=BAR # comment    >> BAR (The comment is ignored.)
+//		FOO=BAR# comment     >> BAR# comment ('#' is treated as part of the value.)
 //
 //	Escapes:
-//		# '\\' can be used for escaping characters by following the 3 rules.
-//		# 1. '\\' always escapes special character of ', ", \\, #
-//		# 2. '\\' is ignored when it is not in the scope of single quotes or double quotes.
-//		# 3. '\\'n or "\n" is replaced to LF, '\\'r or "\r" to CR, '\\'t or "\t" to TAB.
+//		# '\\' escapes characters according to the following 3 rules.
+//		# 1. '\\' always escapes the special characters ', ", \\ and #.
+//		# 2. Otherwise, '\\' is ignored when it is not in the scope of single quotes or double quotes.
+//		# 3. '\\'n or "\n" is replaced with LF, '\\'r or "\r" with CR, '\\'t or "\t" with TAB in quotes.
 //		FOO=BA\"R      >> BA"R
 //		FOO=BA\'R      >> BA'R
 //		FOO="BA\"R"    >> BA"R
-//		FOO=BA\R       >> BAR (Its not in a scope of single or double quotes.)
-//		FOO="BA\nR"    >> BA<LF>R (\n is, if in a scope of quotes, converted into a line break.)
-//		FOO="BA\rR"    >> BA<CR>R (\r is, if in a scope of quotes, converted into a carriage return.)
-//		FOO="BA\tR"    >> BA<TAB>R (\t is, if in a scope of quotes, converted into a tab space.)
+//		FOO=BA\R       >> BAR (It is not in the scope of single or double quotes.)
+//		FOO="BA\nR"    >> BA<LF>R (\n is converted into a line break in quotes.)
+//		FOO="BA\rR"    >> BA<CR>R (\r is converted into a carriage return in quotes.)
+//		FOO="BA\tR"    >> BA<TAB>R (\t is converted into a tab in quotes.)
 //
-//	Environmental variables:
-//		# Load resolves environmental variables.
+//	Variable expressions:
+//		# Variable expressions are resolved. See [Resolve].
 //		FOO=BAR${BAZ}
 func Parse(b []byte) (map[string]string, error) {
 	return ParseReader(bytes.NewReader(b))
 }
 
-// Parse parses environmental variables from the reader.
+// ParseReader parses environment variables from the reader.
 // See [Parse] for more details.
 func ParseReader(r io.Reader) (map[string]string, error) {
 	envs, err := parse(r)
@@ -129,7 +131,7 @@ func parse(r io.Reader) (map[string]string, error) {
 			return nil, err
 		}
 		line = bytes.TrimSpace(line)
-		line, err = subst(line, envs) // Replace environmental variable if exists.
+		line, err = subst(line, envs) // Resolve variable expressions if any.
 		if err != nil {
 			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
 		}
@@ -170,9 +172,9 @@ func parse(r io.Reader) (map[string]string, error) {
 	return envs, nil
 }
 
-// scanKey scans a line and looks for environmental variable key name.
-// If the line is comment, it returns empty key.
-// If a key found, it returns the key and the rest of the line after '='.
+// scanName scans a line and looks for the variable name.
+// If the line is a comment, it returns an empty name.
+// If a name is found, it returns the name and the rest of the line after '='.
 //
 // Example input patterns:
 //   - FOO=bar
@@ -189,7 +191,7 @@ func scanName(b []byte) (name string, rest []byte, err error) {
 	}
 	before, after, found := bytes.Cut(b, []byte("="))
 	if !found {
-		return "", nil, errors.New("key-value seperator `=` not found")
+		return "", nil, errors.New("key-value separator `=` not found")
 	}
 	before = bytes.TrimSpace(before)
 	for _, c := range before {
@@ -205,10 +207,10 @@ func scanName(b []byte) (name string, rest []byte, err error) {
 	return string(before), after, nil
 }
 
-// scanValue scans value line.
-// It returns the value and the flag of
-// in-single-quote or in-double-quote.
-// isq and idq don't become true simultaneously.
+// scanValue scans the value part of a line.
+// It returns the value and the flags that tell whether
+// a single quote or a double quote is still open.
+// isq and idq are never true at the same time.
 //
 // Example input patterns:
 //

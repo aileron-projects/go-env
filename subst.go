@@ -13,10 +13,10 @@ var (
 	envEscRe = regexp.MustCompile(`\\\$\\\{\s*.*?\s*\\\}`)
 )
 
-// Subst substitute environmental variable in the given bytes.
-// See the [Resolve] for available variable syntax.
-// Subst supports nested variables like ${FOO_${BAR}}.
-// Use '\\' to escape the expression. e.g. \$\{FOO\}.
+// Subst substitutes all variable expressions in the given bytes.
+// See [Resolve] for the available expressions.
+// Subst supports nested expressions like ${FOO_${BAR}}.
+// Use '\\' to escape an expression, e.g. \$\{FOO\}.
 func Subst(b []byte) ([]byte, error) {
 	return subst(b, nil)
 }

@@ -1,6 +1,6 @@
 package env
 
-// Error is environmental variable related error.
+// Error is the error type of this package.
 type Error struct {
 	Inner error  // Inner is the inner error.
 	Type  string // Type is the error type.

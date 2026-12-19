@@ -81,14 +81,14 @@ See [Resolve](https://pkg.go.dev/github.com/aileron-projects/go-env#Resolve) for
 
 ```go
 envs, err := env.Load("common.env", "dev.env") // Parse files and set values with os.Setenv.
-envs, err := env.Parse(data)                   // Parse only. os.Setenv is not called.
+envs, err := env.Parse(data)                   // Parse only. os.Setenv is not called (except by ${FOO:=word}).
 ```
 
 `env.LoadReaders` and `env.ParseReader` accept `io.Reader` instead.
 Later files overwrite duplicated keys.
 
 ```sh
-# Comment. Inline comments need a space before '#'.
+# Comment. Inline comments need a space or tab before '#'.
 FOO=bar           # bar
 export FOO=bar    # bar ("export" is optional)
 FOO = bar         # bar (spaces around '=' are allowed)
@@ -120,7 +120,8 @@ The loaded values are set with `os.Setenv`. A file with an invalid format causes
 
 ### Error handling
 
-All errors returned by this package are `*env.Error`.
+Errors returned by this package are `*env.Error`,
+except that errors from `io.Reader` and from `os.Setenv` in `${FOO:=word}` are returned as is.
 
 ```go
 var e *env.Error

@@ -1,9 +1,9 @@
 # Loading env file example
 
-## Run cli
+## Run the CLI
 
-Run the main.go.
-It shows it can take `-env` flag.
+Run main.go.
+It accepts the `-env` flag.
 
 ```sh
 $ go run ./main.go --help
@@ -13,7 +13,7 @@ $ go run ./main.go --help
 
 ## Load env file
 
-Run the main.go without any flags (use default `env.txt`).
+Run main.go without any flags. The default `env.txt` is used.
 
 ```sh
 go run ./main.go
@@ -59,7 +59,7 @@ two
 >> VALUE: single quoted. " can be used.
 
 >> KEY: BAR
->> VALUE: bar
+>> VALUE: bar# This is not a comment (requires white space).
 
 >> KEY: BAZ
 >> VALUE: baz

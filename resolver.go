@@ -4,9 +4,9 @@ import (
 	"strings"
 )
 
-// Resolve substitutes a single environmental variable.
-// Supported patterns are listed below.
-// Expressions are basically derived from shell parameter substitution.
+// Resolve resolves a single variable expression such as ${FOO}.
+// Supported expressions are listed below.
+// Expressions are based on shell parameter expansion.
 // Note that the substitution behavior is NOT exactly the same as bash.
 //   - https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html
 //   - https://tldp.org/LDP/abs/html/parameter-substitution.html
@@ -24,24 +24,24 @@ import (
 //	  07: ${parameter?word}             --- See the substitution rule table below.
 //	  08: ${parameter:+word}            --- See the substitution rule table below.
 //	  09: ${parameter+word}             --- See the substitution rule table below.
-//	  10: ${parameter:offset}           --- Trim characters before offset.
-//	  11: ${parameter:offset:length}    --- Trim characters before offset and after offset+length.
-//	  12: ${!prefix*}                   --- Join the parameter name which has the prefix with a white space (Same with ${!prefix*}).
-//	  13: ${!prefix@}                   --- Currently fallback to #12.
+//	  10: ${parameter:offset}           --- Substring starting at offset.
+//	  11: ${parameter:offset:length}    --- Substring of length characters starting at offset.
+//	  12: ${!prefix*}                   --- Names of the variables that start with the prefix, joined with a space.
+//	  13: ${!prefix@}                   --- Currently falls back to #12.
 //	  14: ${#parameter}                 --- Length of value.
-//	  15: ${parameter#word}             --- Currently fallback to #16.
-//	  16: ${parameter##word}            --- Remove prefix of the value which matched to the word. Longest match if pattern specified.
-//	  17: ${parameter%word}             --- Currently fallback to #18.
-//	  18: ${parameter%%word}            --- Remove suffix of the value which matched to the word. Longest match if pattern specified.
-//	  19: ${parameter/pattern/string}   --- Replace the first value which matched to the pattern to string.
-//	  20: ${parameter//pattern/string}  --- Replace all values which matched to the pattern to string.
-//	  21: ${parameter/#pattern/string}  --- Replace the prefix to string if matched to the pattern.
-//	  22: ${parameter/%pattern/string}  --- Replace the suffix to string if matched to the pattern.
-//	  23: ${parameter^pattern}          --- Convert initial character to upper case if matched to the pattern.
-//	  24: ${parameter^^pattern}         --- Convert all characters which matched to the pattern to upper case.
-//	  25: ${parameter,pattern}          --- Convert initial character to lower case if matched to the pattern.
-//	  26: ${parameter,,pattern}         --- Convert all characters which matched to the pattern to lower case.
-//	  27: ${parameter@operator}         --- Process value with the operator.
+//	  15: ${parameter#word}             --- Currently falls back to #16.
+//	  16: ${parameter##word}            --- Remove the longest prefix of the value that matches the word.
+//	  17: ${parameter%word}             --- Currently falls back to #18.
+//	  18: ${parameter%%word}            --- Remove the longest suffix of the value that matches the word.
+//	  19: ${parameter/pattern/string}   --- Replace the first match of the pattern with string.
+//	  20: ${parameter//pattern/string}  --- Replace all matches of the pattern with string.
+//	  21: ${parameter/#pattern/string}  --- Replace the prefix with string if it matches the pattern.
+//	  22: ${parameter/%pattern/string}  --- Replace the suffix with string if it matches the pattern.
+//	  23: ${parameter^pattern}          --- Convert the first character to upper case if it matches the pattern.
+//	  24: ${parameter^^pattern}         --- Convert all characters that match the pattern to upper case.
+//	  25: ${parameter,pattern}          --- Convert the first character to lower case if it matches the pattern.
+//	  26: ${parameter,,pattern}         --- Convert all characters that match the pattern to lower case.
+//	  27: ${parameter@operator}         --- Process the value with the operator.
 //
 //	Substitution rules:
 //	  |  #  |     expression     |    parameter Set     |  parameter Set  | parameter Unset |
@@ -50,7 +50,7 @@ import (
 //	  | 01  | ${parameter}       | substitute parameter | substitute null | substitute null |
 //	  | 02  | ${parameter:-word} | substitute parameter | substitute word | substitute word |
 //	  | 03  | ${parameter-word}  | substitute parameter | substitute null | substitute word |
-//	  | 04  | ${parameter:=word} | substitute parameter | substitute word | assign word     |
+//	  | 04  | ${parameter:=word} | substitute parameter | assign word     | assign word     |
 //	  | 05  | ${parameter=word}  | substitute parameter | substitute null | assign word     |
 //	  | 06  | ${parameter:?word} | substitute parameter | error           | error           |
 //	  | 07  | ${parameter?word}  | substitute parameter | substitute null | error           |
@@ -64,10 +64,10 @@ import (
 //	  [^\$]*
 //
 //	pattern:
-//	  c       : matches to the character ('$' is not allowed).
-//	  [a-z]   : matches specified character range.
+//	  c       : matches the character ('$' is not allowed).
+//	  [a-z]   : matches a character in the range.
 //	  .*      : matches any length of characters.
-//	  .?      : matches zero or single characters.
+//	  .?      : matches zero or one character.
 //
 //	operator:
 //	  U       : convert all characters to upper case using [strings.ToUpper]

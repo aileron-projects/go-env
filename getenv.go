@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// ValueType is the variable's value type.
+// ValueType is the set of types that values can be converted to.
 type ValueType interface {
 	~bool |
 		~int | ~int8 | ~int16 | ~int32 | ~int64 |
@@ -19,7 +19,7 @@ type ValueType interface {
 		~string
 }
 
-// Getenv returns value of the environmental variable.
+// Getenv returns the value of the environment variable converted to T.
 func Getenv[T ValueType](key string) (T, error) {
 	v := os.Getenv(key)
 	var t T
@@ -30,9 +30,9 @@ func Getenv[T ValueType](key string) (T, error) {
 	return vv.(T), nil
 }
 
-// GetenvSlice returns values of the environmental variable.
-// delim is the delimiter that separates values.
-// For example, delim will be "," for values like "KEY=foo,bar,baz".
+// GetenvSlice returns the values of the environment variable as a slice.
+// delim is the delimiter that separates values. It defaults to ",".
+// For example, delim is "," for KEY="foo,bar,baz".
 func GetenvSlice[T any](key, delim string) ([]T, error) {
 	delim = cmp.Or(delim, ",")
 	value := os.Getenv(key)
@@ -51,10 +51,10 @@ func GetenvSlice[T any](key, delim string) ([]T, error) {
 	return arr, nil
 }
 
-// GetenvMap returns map data of the environmental variable.
-// delim is the delimiter that separates key-value pairs.
-// sep is the separator that separates key and value.
-// For example, delimiter is "," and seperater is "=" for KEY="foo=alice,bar=bob".
+// GetenvMap returns the value of the environment variable as a map.
+// delim is the delimiter that separates key-value pairs. It defaults to ",".
+// sep is the separator that separates a key and a value. It defaults to "=".
+// For example, delim is "," and sep is "=" for KEY="foo=alice,bar=bob".
 func GetenvMap[T any](key, delim, sep string) (map[string]T, error) {
 	delim = cmp.Or(delim, ",")
 	sep = cmp.Or(sep, "=")
