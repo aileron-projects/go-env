@@ -50,8 +50,11 @@ func LoadReaders(readers ...io.Reader) (map[string]string, error) {
 // Typically, b is the content of a file such as a .env file.
 // Parse resolves variable expressions embedded in b.
 // See [Resolve] for expressions.
-// Note that ${parameter:=word} and ${parameter=word} assign the word
-// with [os.Setenv] even in Parse.
+// Parse does not modify the environment variables.
+// ${parameter:=word} and ${parameter=word} assign the word to the parameter
+// only within the input. The assigned value is visible from the following lines.
+// If the parameter is also defined in the input, the assigned value is returned.
+// Otherwise, the parameter is not included in the returned map.
 //
 // References:
 //   - https://github.com/joho/godotenv
@@ -116,9 +119,15 @@ func ParseReader(r io.Reader) (map[string]string, error) {
 	return envs, nil
 }
 
+// parse parses environment variables from the reader.
+// It returns only the variables defined in the input.
+// Variables assigned by ${parameter:=word} and ${parameter=word}
+// are kept in a separate map and are not returned
+// unless they are defined in the input.
 func parse(r io.Reader) (map[string]string, error) {
 	reader := bufio.NewReader(r)
-	envs := map[string]string{}
+	envs := map[string]string{} // Variables defined in the input.
+	vars := map[string]string{} // Variables referenced while parsing. It contains envs and assigned variables.
 	inSingleQuote, inDoubleQuote := false, false
 	multilineName, multilineValue := "", ""
 	current := 0 // Line number.
@@ -131,7 +140,7 @@ func parse(r io.Reader) (map[string]string, error) {
 			return nil, err
 		}
 		line = bytes.TrimSpace(line)
-		line, err = subst(line, envs) // Resolve variable expressions if any.
+		line, err = subst(line, vars) // Resolve variable expressions if any.
 		if err != nil {
 			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
 		}
@@ -142,6 +151,7 @@ func parse(r io.Reader) (map[string]string, error) {
 			multilineValue += val
 			if !inSingleQuote && !inDoubleQuote {
 				envs[multilineName] = multilineValue
+				vars[multilineName] = multilineValue
 				multilineName = ""  // Reset variable.
 				multilineValue = "" // Reset variable.
 			}
@@ -166,8 +176,12 @@ func parse(r io.Reader) (map[string]string, error) {
 				multilineValue = val
 			} else {
 				envs[name] = val
+				vars[name] = val
 			}
 		}
+	}
+	for k := range envs {
+		envs[k] = vars[k] // Reflect values assigned after the definition.
 	}
 	return envs, nil
 }
