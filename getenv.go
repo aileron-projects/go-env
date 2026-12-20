@@ -20,6 +20,9 @@ type ValueType interface {
 }
 
 // Getenv returns the value of the environment variable converted to T.
+// Named types whose underlying type is one of [ValueType] are also supported.
+// Note that they are parsed as the underlying type. For example,
+// [time.Duration] is parsed as int64, so "10" is 10ns and "10s" is an error.
 func Getenv[T ValueType](key string) (T, error) {
 	v := os.Getenv(key)
 	var t T
@@ -27,7 +30,7 @@ func Getenv[T ValueType](key string) (T, error) {
 	if err != nil {
 		return t, &Error{Inner: err, Type: "getenv", Msg: "key=" + key}
 	}
-	return vv.(T), nil
+	return convert[T](vv), nil
 }
 
 // GetenvSlice returns the values of the environment variable as a slice.
@@ -46,7 +49,7 @@ func GetenvSlice[T any](key, delim string) ([]T, error) {
 		if err != nil {
 			return nil, &Error{Inner: err, Type: "getenv", Msg: "key=" + key}
 		}
-		arr = append(arr, vv.(T))
+		arr = append(arr, convert[T](vv))
 	}
 	return arr, nil
 }
@@ -70,9 +73,20 @@ func GetenvMap[T any](key, delim, sep string) (map[string]T, error) {
 		if err != nil {
 			return nil, &Error{Inner: err, Type: "getenv", Msg: "key=" + key}
 		}
-		m[before] = vv.(T)
+		m[before] = convert[T](vv)
 	}
 	return m, nil
+}
+
+// convert converts the value returned by [parseAny] to T.
+// When T is a named type such as time.Duration, parseAny returns
+// a value of the underlying type, which does not match T.
+// Convert it to T (e.g. int64 -> time.Duration).
+func convert[T any](v any) T {
+	if t, ok := v.(T); ok {
+		return t
+	}
+	return reflect.ValueOf(v).Convert(reflect.TypeFor[T]()).Interface().(T)
 }
 
 func parseAny(v string, kind reflect.Kind) (any, error) {
