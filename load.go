@@ -21,7 +21,7 @@ func Load(files ...string) (map[string]string, error) {
 			return nil, &Error{Inner: err, Type: "load", Msg: f}
 		}
 		readers = append(readers, r)
-		defer r.Close()
+		defer func() { _ = r.Close() }() // Read-only. The error is negligible.
 	}
 	return LoadReaders(readers...)
 }
@@ -55,6 +55,7 @@ func LoadReaders(readers ...io.Reader) (map[string]string, error) {
 // only within the input. The assigned value is visible from the following lines.
 // If the parameter is also defined in the input, the assigned value is returned.
 // Otherwise, the parameter is not included in the returned map.
+// An error is returned if substitution adds more than 1 MiB in total.
 //
 // References:
 //   - https://github.com/joho/godotenv
@@ -132,6 +133,7 @@ func parse(r io.Reader) (map[string]string, error) {
 	multilineName, multilineValue := "", ""
 	current := 0 // Line number.
 	eof := false // End of file flag.
+	growth := 0  // Total bytes added by substitution.
 	for !eof {
 		current += 1
 		line, err := reader.ReadBytes('\n')
@@ -140,8 +142,13 @@ func parse(r io.Reader) (map[string]string, error) {
 			return nil, err
 		}
 		line = bytes.TrimSpace(line)
+		n := len(line)
 		line, err = subst(line, vars) // Resolve variable expressions if any.
 		if err != nil {
+			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
+		}
+		if growth += len(line) - n; growth > maxSubstGrowth {
+			err := errors.New("substitution result too large (limit " + strconv.Itoa(maxSubstGrowth) + " bytes in total)")
 			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
 		}
 

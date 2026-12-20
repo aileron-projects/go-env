@@ -2,7 +2,9 @@ package env_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/aileron-projects/go-env"
@@ -345,6 +347,40 @@ func TestParse(t *testing.T) {
 		tester.AssertEqualErr(t, nil, err)
 		_, ok := os.LookupEnv("TEST_PARSE_ASSIGN_M")
 		tester.AssertEqual(t, false, ok)
+	})
+	t.Run("too large result in a line", func(t *testing.T) {
+		unsetenv(t, "X", "Y")
+		txt := `
+		X=\$\{X\}\$\{X\}\$\{X\}\$\{X\}\$\{X\}
+		Y=${X}
+		`
+		m, err := env.Parse([]byte(txt))
+		tester.AssertDeepEqual(t, nil, m)
+		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
+	})
+	t.Run("too large result in total", func(t *testing.T) {
+		var b bytes.Buffer
+		b.WriteString("TEST_PARSE_LARGE_0=")
+		b.WriteString(strings.Repeat("a", 1024))
+		b.WriteString("\n")
+		for i := 1; i <= 1100; i++ { // Each line adds 1 KiB.
+			fmt.Fprintf(&b, "TEST_PARSE_LARGE_%d=${TEST_PARSE_LARGE_0}\n", i)
+		}
+		m, err := env.Parse(b.Bytes())
+		tester.AssertDeepEqual(t, nil, m)
+		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
+	})
+	t.Run("large result within the limit", func(t *testing.T) {
+		var b bytes.Buffer
+		b.WriteString("TEST_PARSE_LARGE_0=")
+		b.WriteString(strings.Repeat("a", 1024))
+		b.WriteString("\n")
+		for i := 1; i <= 1000; i++ { // Each line adds 1 KiB.
+			fmt.Fprintf(&b, "TEST_PARSE_LARGE_%d=${TEST_PARSE_LARGE_0}\n", i)
+		}
+		m, err := env.Parse(b.Bytes())
+		tester.AssertEqual(t, 1001, len(m))
+		tester.AssertEqualErr(t, nil, err)
 	})
 	t.Run("export", func(t *testing.T) {
 		txt := `

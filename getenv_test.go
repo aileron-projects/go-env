@@ -99,6 +99,17 @@ func TestGetenv(t *testing.T) {
 		tester.AssertEqual(t, nil, err)
 		tester.AssertEqual(t, 123+456i, v)
 	})
+	t.Run("complex64 overflow", func(t *testing.T) {
+		t.Setenv(envName, "1e300")
+		_, err := env.Getenv[complex64](envName)
+		tester.AssertEqualErr(t, &env.Error{Type: "getenv"}, err)
+	})
+	t.Run("complex128 precision", func(t *testing.T) {
+		t.Setenv(envName, "1.1+2.2i")
+		v, err := env.Getenv[complex128](envName)
+		tester.AssertEqual(t, nil, err)
+		tester.AssertEqual(t, 1.1+2.2i, v)
+	})
 	t.Run("string", func(t *testing.T) {
 		t.Setenv(envName, "string")
 		v, err := env.Getenv[string](envName)
