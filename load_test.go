@@ -9,7 +9,35 @@ import (
 	"github.com/aileron-projects/go-tester"
 )
 
+// unsetenv unsets the environment variables during the test.
+// The original values are restored after the test.
+func unsetenv(t *testing.T, keys ...string) {
+	t.Helper()
+	for _, k := range keys {
+		t.Setenv(k, "") // Register restoring the original value.
+		if err := os.Unsetenv(k); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestLoad(t *testing.T) {
+	t.Run("assignment is set only if defined", func(t *testing.T) {
+		unsetenv(t, "TEST_LOAD_ASSIGN_HOST", "TEST_LOAD_ASSIGN_FOO", "TEST_LOAD_ASSIGN_URL")
+		txt := `
+		TEST_LOAD_ASSIGN_FOO=
+		TEST_LOAD_ASSIGN_URL=http://${TEST_LOAD_ASSIGN_HOST:=localhost}/${TEST_LOAD_ASSIGN_FOO:=foo}
+		`
+		got, err := env.LoadReaders(bytes.NewReader([]byte(txt)))
+		want := map[string]string{"TEST_LOAD_ASSIGN_FOO": "foo", "TEST_LOAD_ASSIGN_URL": "http://localhost/foo"}
+		tester.AssertDeepEqual(t, want, got)
+		tester.AssertEqualErr(t, nil, err)
+		for k, v := range want {
+			tester.AssertEqual(t, v, os.Getenv(k))
+		}
+		_, ok := os.LookupEnv("TEST_LOAD_ASSIGN_HOST")
+		tester.AssertEqual(t, false, ok)
+	})
 	t.Run("empty", func(t *testing.T) {
 		got, err := env.Load("testdata/empty.txt")
 		want := map[string]string{}
@@ -260,6 +288,63 @@ func TestParse(t *testing.T) {
 		m, err := env.Parse([]byte(txt))
 		tester.AssertDeepEqual(t, nil, m)
 		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
+	})
+	t.Run("assignment does not call os.Setenv", func(t *testing.T) {
+		unsetenv(t, "TEST_PARSE_ASSIGN_A", "TEST_PARSE_ASSIGN_B", "TEST_PARSE_ASSIGN_C")
+		txt := `
+		A=${TEST_PARSE_ASSIGN_A:=a}
+		B=${TEST_PARSE_ASSIGN_B=b}
+		C=${TEST_PARSE_ASSIGN_A}${TEST_PARSE_ASSIGN_B}
+		# ${TEST_PARSE_ASSIGN_C:=c}
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{"A": "a", "B": "b", "C": "ab"}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+		for _, k := range []string{"TEST_PARSE_ASSIGN_A", "TEST_PARSE_ASSIGN_B", "TEST_PARSE_ASSIGN_C"} {
+			_, ok := os.LookupEnv(k)
+			tester.AssertEqual(t, false, ok)
+		}
+	})
+	t.Run("assignment to defined variable", func(t *testing.T) {
+		unsetenv(t, "TEST_PARSE_DEF_A", "TEST_PARSE_DEF_B")
+		txt := `
+		TEST_PARSE_DEF_A=
+		BAR=${TEST_PARSE_DEF_A:=def}
+		BAZ=${TEST_PARSE_DEF_A}
+		TEST_PARSE_DEF_B=
+		QUX=${TEST_PARSE_DEF_B=def}
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{"TEST_PARSE_DEF_A": "def", "BAR": "def", "BAZ": "def", "TEST_PARSE_DEF_B": "", "QUX": ""}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("assignment before definition", func(t *testing.T) {
+		unsetenv(t, "TEST_PARSE_BEFORE")
+		txt := `
+		BAR=${TEST_PARSE_BEFORE:=def}
+		TEST_PARSE_BEFORE=foo
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{"TEST_PARSE_BEFORE": "foo", "BAR": "def"}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("assignment in multiline", func(t *testing.T) {
+		unsetenv(t, "TEST_PARSE_ASSIGN_M")
+		txt := `
+		FOO="
+		${TEST_PARSE_ASSIGN_M:=one}
+		${TEST_PARSE_ASSIGN_M}
+		"
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{"FOO": "oneone"}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+		_, ok := os.LookupEnv("TEST_PARSE_ASSIGN_M")
+		tester.AssertEqual(t, false, ok)
 	})
 	t.Run("export", func(t *testing.T) {
 		txt := `

@@ -1,4 +1,4 @@
-<!-- markdownlint-disable MD033 MD041 -->
+<!-- markdownlint-disable MD013 MD033 MD041 -->
 
 <div align="center">
 
@@ -75,17 +75,21 @@ out, err := env.Subst([]byte("Hello, ${USER:-guest}!"))
 | `${FOO@U}` / `${FOO@u}` / `${FOO@L}` / `${FOO@l}`   | Upper / upper first / lower / lower first      |
 
 Behavior is based on bash, but not exactly the same.
+`env.Resolve` and `env.Subst` assign `word` with `os.Setenv`.
+In env files, `word` is assigned only within the file. See [Loading env files](#loading-env-files).
 See [Resolve](https://pkg.go.dev/github.com/aileron-projects/go-env#Resolve) for the detailed rules.
 
 ### Loading env files
 
 ```go
 envs, err := env.Load("common.env", "dev.env") // Parse files and set values with os.Setenv.
-envs, err := env.Parse(data)                   // Parse only. os.Setenv is not called (except by ${FOO:=word}).
+envs, err := env.Parse(data)                   // Parse only. os.Setenv is not called.
 ```
 
 `env.LoadReaders` and `env.ParseReader` accept `io.Reader` instead.
 Later files overwrite duplicated keys.
+`${FOO:=word}` and `${FOO=word}` in a file assign `word` only within the file.
+The following lines see the assigned value, but `FOO` is returned only if it is also defined in the file.
 
 ```sh
 # Comment. Inline comments need a space or tab before '#'.
@@ -121,7 +125,7 @@ The loaded values are set with `os.Setenv`. A file with an invalid format causes
 ### Error handling
 
 Errors returned by this package are `*env.Error`,
-except that errors from `io.Reader` and from `os.Setenv` in `${FOO:=word}` are returned as is.
+except that errors from `io.Reader` and from `os.Setenv` in `env.Resolve` and `env.Subst` are returned as is.
 
 ```go
 var e *env.Error

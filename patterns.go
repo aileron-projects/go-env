@@ -23,6 +23,18 @@ func lookupEnv(key string, priority map[string]string) (string, bool) {
 	return os.LookupEnv(key)
 }
 
+// assignEnv assigns the value to the environment variable named by the key.
+// If the priority map is not nil, the value is assigned to the map
+// and [os.Setenv] is not called.
+// Otherwise, the value is assigned with [os.Setenv].
+func assignEnv(key, value string, priority map[string]string) error {
+	if priority != nil {
+		priority[key] = value
+		return nil
+	}
+	return os.Setenv(key, value)
+}
+
 // validParamName returns an error if the parameter name
 // contains an invalid character.
 func validParamName(s string) error {
@@ -118,10 +130,10 @@ func env04(p, w string, priority map[string]string) (string, error) {
 	}
 	v, ok := lookupEnv(p, priority)
 	if !ok { // parameter unset
-		return w, os.Setenv(p, w)
+		return w, assignEnv(p, w, priority)
 	}
 	if v == "" { // parameter set but null
-		return w, os.Setenv(p, w)
+		return w, assignEnv(p, w, priority)
 	}
 	return v, nil // parameter set and not null
 }
@@ -140,7 +152,7 @@ func env05(p, w string, priority map[string]string) (string, error) {
 	}
 	v, ok := lookupEnv(p, priority)
 	if !ok { // parameter unset
-		return w, os.Setenv(p, w)
+		return w, assignEnv(p, w, priority)
 	}
 	if v == "" { // parameter set but null
 		return "", nil

@@ -57,6 +57,10 @@ import (
 //	  | 08  | ${parameter:+word} | substitute word      | substitute null | substitute null |
 //	  | 09  | ${parameter+word}  | substitute word      | substitute word | substitute null |
 //
+//	  "assign word" assigns the word to the parameter with [os.Setenv].
+//	  [Parse], [ParseReader], [Load] and [LoadReaders] do not call [os.Setenv] for it.
+//	  The word is assigned only within the input instead.
+//
 //	parameter:
 //	  [0-9a-zA-Z_]+
 //

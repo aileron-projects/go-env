@@ -17,6 +17,7 @@ var (
 // See [Resolve] for the available expressions.
 // Subst supports nested expressions like ${FOO_${BAR}}.
 // Use '\\' to escape an expression, e.g. \$\{FOO\}.
+// ${parameter:=word} and ${parameter=word} assign the word with [os.Setenv].
 func Subst(b []byte) ([]byte, error) {
 	return subst(b, nil)
 }
