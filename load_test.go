@@ -364,6 +364,111 @@ func TestParse(t *testing.T) {
 		_, ok := os.LookupEnv("TEST_PARSE_ASSIGN_M")
 		tester.AssertEqual(t, false, ok)
 	})
+	t.Run("resolved values are inserted literally", func(t *testing.T) {
+		t.Setenv("TEST_PARSE_LIT_HASH", "a #b")
+		t.Setenv("TEST_PARSE_LIT_QUOTE", `x"y'z`)
+		t.Setenv("TEST_PARSE_LIT_ESC", `p\nq`)
+		t.Setenv("TEST_PARSE_LIT_SPACE", "s ")
+		txt := `
+		HASH=${TEST_PARSE_LIT_HASH}
+		QUOTE=${TEST_PARSE_LIT_QUOTE}
+		ESC=${TEST_PARSE_LIT_ESC}
+		SPACE=${TEST_PARSE_LIT_SPACE} # comment
+		WORD=${TEST_PARSE_LIT_UNDEF:-'a #b'}
+		NEXT=next
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{
+			"HASH":  "a #b",
+			"QUOTE": `x"y'z`,
+			"ESC":   `p\nq`,
+			"SPACE": "s ",
+			"WORD":  "a #b",
+			"NEXT":  "next",
+		}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("quotations and escapes in expressions", func(t *testing.T) {
+		t.Setenv("TEST_PARSE_QUOTE", "abc")
+		txt := `
+		DOUBLE="${TEST_PARSE_QUOTE}"
+		WORD1="${TEST_PARSE_QUOTE_UNDEF:-"a b"}"
+		WORD2=${TEST_PARSE_QUOTE_UNDEF:-'a #b'}
+		WORD3=${TEST_PARSE_QUOTE_UNDEF:-\$\\}
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{
+			"DOUBLE": "abc",
+			"WORD1":  "a b",
+			"WORD2":  "a #b",
+			"WORD3":  `$\`,
+		}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("expressions are not resolved in comments", func(t *testing.T) {
+		unsetenv(t, "TEST_PARSE_CMT_UNDEF", "TEST_PARSE_CMT_SIDE")
+		txt := `
+		# ${TEST_PARSE_CMT_UNDEF:?required}
+		# ${TEST_PARSE_CMT_SIDE:=side}
+		FOO=foo # ${TEST_PARSE_CMT_UNDEF:?required}
+		BAR=${TEST_PARSE_CMT_SIDE}
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{"FOO": "foo", "BAR": ""}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("escaped and incomplete expressions", func(t *testing.T) {
+		t.Setenv("TEST_PARSE_ESC", "abc")
+		txt := `
+		ESC1=\$\{TEST_PARSE_ESC\}
+		ESC2=\${TEST_PARSE_ESC}
+		DOLLAR=$5 $ ${
+		OPEN=${TEST_PARSE_ESC
+		CLOSE=${TEST_PARSE_ESC}}
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{
+			"ESC1":   "${TEST_PARSE_ESC}",
+			"ESC2":   "${TEST_PARSE_ESC}",
+			"DOLLAR": "$5 $ ${",
+			"OPEN":   "${TEST_PARSE_ESC",
+			"CLOSE":  "abc}",
+		}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("nested expressions", func(t *testing.T) {
+		t.Setenv("TEST_PARSE_NEST_N", "abc")
+		txt := `
+		SUFFIX=N
+		FOO=${TEST_PARSE_NEST_${SUFFIX}}
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{"SUFFIX": "N", "FOO": "abc"}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("substitution error", func(t *testing.T) {
+		unsetenv(t, "TEST_PARSE_ERR")
+		m, err := env.Parse([]byte("A=1\nB=${TEST_PARSE_ERR:?required}\n"))
+		tester.AssertDeepEqual(t, nil, m)
+		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
+		var e *env.Error
+		tester.AssertEqual(t, true, errors.As(err, &e))
+		tester.AssertEqual(t, "line 2", e.Msg)
+	})
+	t.Run("substitution error in multiline", func(t *testing.T) {
+		unsetenv(t, "TEST_PARSE_ERR")
+		m, err := env.Parse([]byte("A=0\nB=\"1\n${TEST_PARSE_ERR:?required}\"\n"))
+		tester.AssertDeepEqual(t, nil, m)
+		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
+		var e *env.Error
+		tester.AssertEqual(t, true, errors.As(err, &e))
+		tester.AssertEqual(t, "line 2", e.Msg) // The line where the definition starts.
+	})
 	t.Run("too large result in a line", func(t *testing.T) {
 		unsetenv(t, "X", "Y")
 		txt := `

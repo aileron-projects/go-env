@@ -104,6 +104,7 @@ one
 two
 "                 # onetwo (line breaks are removed)
 URL=http://${HOST:-localhost}:${PORT} # Expressions are expanded
+FOO=${BAR}        # Expanded value is used as is. '#' and quotes in it are not interpreted
 ```
 
 See [Parse](https://pkg.go.dev/github.com/aileron-projects/go-env#Parse) for the detailed format.
