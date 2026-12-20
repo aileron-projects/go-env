@@ -2,7 +2,9 @@ package env_test
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -10,6 +12,15 @@ import (
 	"github.com/aileron-projects/go-env"
 	"github.com/aileron-projects/go-tester"
 )
+
+// errReader is an [io.Reader] that always returns the error.
+type errReader struct {
+	err error
+}
+
+func (r errReader) Read([]byte) (int, error) {
+	return 0, r.err
+}
 
 // unsetenv unsets the environment variables during the test.
 // The original values are restored after the test.
@@ -39,6 +50,11 @@ func TestLoad(t *testing.T) {
 		}
 		_, ok := os.LookupEnv("TEST_LOAD_ASSIGN_HOST")
 		tester.AssertEqual(t, false, ok)
+	})
+	t.Run("directory", func(t *testing.T) {
+		got, err := env.Load("testdata")
+		tester.AssertDeepEqual(t, nil, got)
+		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
 	})
 	t.Run("empty", func(t *testing.T) {
 		got, err := env.Load("testdata/empty.txt")
@@ -381,6 +397,17 @@ func TestParse(t *testing.T) {
 		m, err := env.Parse(b.Bytes())
 		tester.AssertEqual(t, 1001, len(m))
 		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("reader error", func(t *testing.T) {
+		inner := errors.New("read error")
+		r := io.MultiReader(strings.NewReader("A=1\nB=2\n"), errReader{err: inner}) // Fails at line 3.
+		m, err := env.ParseReader(r)
+		tester.AssertDeepEqual(t, nil, m)
+		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
+		tester.AssertEqual(t, true, errors.Is(err, inner))
+		var e *env.Error
+		tester.AssertEqual(t, true, errors.As(err, &e))
+		tester.AssertEqual(t, "line 3", e.Msg)
 	})
 	t.Run("export", func(t *testing.T) {
 		txt := `

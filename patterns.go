@@ -32,7 +32,10 @@ func assignEnv(key, value string, priority map[string]string) error {
 		priority[key] = value
 		return nil
 	}
-	return os.Setenv(key, value)
+	if err := os.Setenv(key, value); err != nil {
+		return &Error{Inner: err, Type: "substitution", Msg: "set env `" + key + "`"}
+	}
+	return nil
 }
 
 // validParamName returns an error if the parameter name
@@ -129,11 +132,11 @@ func env04(p, w string, priority map[string]string) (string, error) {
 		return "", syntaxError(err, pattern, p, "")
 	}
 	v, ok := lookupEnv(p, priority)
-	if !ok { // parameter unset
-		return w, assignEnv(p, w, priority)
-	}
-	if v == "" { // parameter set but null
-		return w, assignEnv(p, w, priority)
+	if !ok || v == "" { // parameter unset, or set but null
+		if err := assignEnv(p, w, priority); err != nil {
+			return "", err
+		}
+		return w, nil
 	}
 	return v, nil // parameter set and not null
 }
@@ -152,7 +155,10 @@ func env05(p, w string, priority map[string]string) (string, error) {
 	}
 	v, ok := lookupEnv(p, priority)
 	if !ok { // parameter unset
-		return w, assignEnv(p, w, priority)
+		if err := assignEnv(p, w, priority); err != nil {
+			return "", err
+		}
+		return w, nil
 	}
 	if v == "" { // parameter set but null
 		return "", nil

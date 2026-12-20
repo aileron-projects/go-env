@@ -136,6 +136,7 @@ func TestEnv04(t *testing.T) {
 		"p set but null": {"", "TestEnv04", "word", "word", nil},
 		"p not set":      {"", "TestEnv04_NotSet", "word", "word", nil},
 		"invalid name":   {"", "TestEnv--", "word", "", syntaxError(nil, pattern, "", "")},
+		"setenv error":   {"", "TestEnv04", "a\x00b", "", &Error{Type: "substitution"}},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
@@ -165,6 +166,7 @@ func TestEnv05(t *testing.T) {
 		"p set but null": {"", "TestEnv05", "word", "", nil},
 		"p not set":      {"", "TestEnv05_NotSet", "word", "word", nil},
 		"invalid name":   {"", "TestEnv--", "word", "", syntaxError(nil, pattern, "", "")},
+		"setenv error":   {"", "TestEnv05_SetenvError", "a\x00b", "", &Error{Type: "substitution"}},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
