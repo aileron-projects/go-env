@@ -139,7 +139,7 @@ func parse(r io.Reader) (map[string]string, error) {
 		line, err := reader.ReadBytes('\n')
 		eof = (err == io.EOF)
 		if !eof && err != nil {
-			return nil, err
+			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
 		}
 		line = bytes.TrimSpace(line)
 		n := len(line)

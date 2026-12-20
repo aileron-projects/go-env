@@ -124,8 +124,8 @@ The loaded values are set with `os.Setenv`. A file with an invalid format causes
 
 ### Error handling
 
-Errors returned by this package are `*env.Error`,
-except that errors from `io.Reader` and from `os.Setenv` in `env.Resolve` and `env.Subst` are returned as is.
+All errors returned by this package are `*env.Error`.
+The underlying error, if any, can be retrieved with `errors.Unwrap`, `errors.Is` or `errors.As`.
 
 ```go
 var e *env.Error
