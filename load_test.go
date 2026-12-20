@@ -589,6 +589,30 @@ func TestParse(t *testing.T) {
 		tester.AssertDeepEqual(t, nil, m)
 		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
 	})
+	t.Run("multiline closed on last line without line break", func(t *testing.T) {
+		for _, txt := range []string{"FOO=\"a\nb\"", "FOO='a\nb'", "FOO=\"a\nb\" # comment"} {
+			m, err := env.Parse([]byte(txt))
+			tester.AssertDeepEqual(t, map[string]string{"FOO": "ab"}, m)
+			tester.AssertEqualErr(t, nil, err)
+		}
+	})
+	t.Run("quotation not closed on last line without line break", func(t *testing.T) {
+		testCases := map[string]string{ // Input to the line number of the error.
+			"FOO=\"abc":      "line 1",
+			"FOO='abc":       "line 1",
+			"A=1\nFOO=\"abc": "line 2",
+			"FOO=\"a\nb":     "line 2",
+		}
+		for txt, line := range testCases {
+			m, err := env.Parse([]byte(txt))
+			tester.AssertDeepEqual(t, nil, m)
+			tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
+			tester.AssertEqual(t, true, strings.Contains(err.Error(), "`FOO`"))
+			var e *env.Error
+			tester.AssertEqual(t, true, errors.As(err, &e))
+			tester.AssertEqual(t, line, e.Msg)
+		}
+	})
 	t.Run("env subst error", func(t *testing.T) {
 		txt := `FOO=${!FOO}`
 		m, err := env.Parse([]byte(txt))
