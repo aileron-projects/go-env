@@ -9,11 +9,21 @@ import (
 	"github.com/aileron-projects/go-tester"
 )
 
+// unsetenv unsets the environment variables during the test.
+// The original values are restored after the test.
+func unsetenv(t *testing.T, keys ...string) {
+	t.Helper()
+	for _, k := range keys {
+		t.Setenv(k, "") // Register restoring the original value.
+		if err := os.Unsetenv(k); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestLoad(t *testing.T) {
 	t.Run("assignment is set only if defined", func(t *testing.T) {
-		os.Unsetenv("TEST_LOAD_ASSIGN_HOST")
-		t.Setenv("TEST_LOAD_ASSIGN_FOO", "")
-		os.Unsetenv("TEST_LOAD_ASSIGN_FOO")
+		unsetenv(t, "TEST_LOAD_ASSIGN_HOST", "TEST_LOAD_ASSIGN_FOO", "TEST_LOAD_ASSIGN_URL")
 		txt := `
 		TEST_LOAD_ASSIGN_FOO=
 		TEST_LOAD_ASSIGN_URL=http://${TEST_LOAD_ASSIGN_HOST:=localhost}/${TEST_LOAD_ASSIGN_FOO:=foo}
@@ -27,7 +37,6 @@ func TestLoad(t *testing.T) {
 		}
 		_, ok := os.LookupEnv("TEST_LOAD_ASSIGN_HOST")
 		tester.AssertEqual(t, false, ok)
-		os.Unsetenv("TEST_LOAD_ASSIGN_URL")
 	})
 	t.Run("empty", func(t *testing.T) {
 		got, err := env.Load("testdata/empty.txt")
@@ -281,8 +290,7 @@ func TestParse(t *testing.T) {
 		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
 	})
 	t.Run("assignment does not call os.Setenv", func(t *testing.T) {
-		os.Unsetenv("TEST_PARSE_ASSIGN_A")
-		os.Unsetenv("TEST_PARSE_ASSIGN_B")
+		unsetenv(t, "TEST_PARSE_ASSIGN_A", "TEST_PARSE_ASSIGN_B", "TEST_PARSE_ASSIGN_C")
 		txt := `
 		A=${TEST_PARSE_ASSIGN_A:=a}
 		B=${TEST_PARSE_ASSIGN_B=b}
@@ -299,8 +307,7 @@ func TestParse(t *testing.T) {
 		}
 	})
 	t.Run("assignment to defined variable", func(t *testing.T) {
-		os.Unsetenv("TEST_PARSE_DEF_A")
-		os.Unsetenv("TEST_PARSE_DEF_B")
+		unsetenv(t, "TEST_PARSE_DEF_A", "TEST_PARSE_DEF_B")
 		txt := `
 		TEST_PARSE_DEF_A=
 		BAR=${TEST_PARSE_DEF_A:=def}
@@ -314,7 +321,7 @@ func TestParse(t *testing.T) {
 		tester.AssertEqualErr(t, nil, err)
 	})
 	t.Run("assignment before definition", func(t *testing.T) {
-		os.Unsetenv("TEST_PARSE_BEFORE")
+		unsetenv(t, "TEST_PARSE_BEFORE")
 		txt := `
 		BAR=${TEST_PARSE_BEFORE:=def}
 		TEST_PARSE_BEFORE=foo
@@ -325,6 +332,7 @@ func TestParse(t *testing.T) {
 		tester.AssertEqualErr(t, nil, err)
 	})
 	t.Run("assignment in multiline", func(t *testing.T) {
+		unsetenv(t, "TEST_PARSE_ASSIGN_M")
 		txt := `
 		FOO="
 		${TEST_PARSE_ASSIGN_M:=one}
