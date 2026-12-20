@@ -66,6 +66,7 @@ func LoadReaders(readers ...io.Reader) (map[string]string, error) {
 //	Single line:
 //		# Single quotes and double quotes are removed if the entire value is enclosed.
 //		# "export" can be placed before the name.
+//		# It must be followed by at least one space or tab.
 //		FOO=BAR          >> BAR
 //		FOO="BAR"        >> BAR
 //		FOO='BAR'        >> BAR
@@ -167,8 +168,9 @@ func parse(r io.Reader) (map[string]string, error) {
 				return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
 			}
 		} else {
-			line = bytes.TrimPrefix(line, []byte("export"))
-			line = bytes.TrimLeft(line, "\t ")
+			if rest, ok := bytes.CutPrefix(line, []byte("export")); ok && len(rest) > 0 && (rest[0] == ' ' || rest[0] == '\t') {
+				line = bytes.TrimLeft(rest, "\t ") // "export" must be followed by white spaces.
+			}
 			name, rest, err := scanName(line)
 			if err != nil {
 				return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}

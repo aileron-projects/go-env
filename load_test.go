@@ -419,6 +419,30 @@ func TestParse(t *testing.T) {
 		tester.AssertDeepEqual(t, want, m)
 		tester.AssertEqualErr(t, nil, err)
 	})
+	t.Run("export with white spaces", func(t *testing.T) {
+		txt := "export\tTAB=tab\nexport  SPACES=spaces\n"
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{"TAB": "tab", "SPACES": "spaces"}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("name starting with export", func(t *testing.T) {
+		txt := `
+		exporter=1
+		export_path=2
+		EXPORT=3
+		export=4
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{"exporter": "1", "export_path": "2", "EXPORT": "3", "export": "4"}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("export without name", func(t *testing.T) {
+		m, err := env.Parse([]byte("export =1\n")) // Same as bash.
+		tester.AssertDeepEqual(t, nil, m)
+		tester.AssertEqualErr(t, &env.Error{Type: "parse"}, err)
+	})
 	t.Run("char escape", func(t *testing.T) {
 		txt := `FOO=\f\o\o`
 		m, err := env.Parse([]byte(txt))
