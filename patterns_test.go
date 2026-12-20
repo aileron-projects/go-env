@@ -371,6 +371,10 @@ func TestEnv11(t *testing.T) {
 		"case29": {"abcde", "TestEnv--", "1", "2", "", syntaxError(nil, pattern, "", "")},
 		"case30": {"abcde", "TestEnv11", "x", "2", "", syntaxError(nil, pattern, "", "")},
 		"case31": {"abcde", "TestEnv11", "1", "x", "", syntaxError(nil, pattern, "", "")},
+		"case32": {"abcde", "TestEnv11", "0", "9223372036854775807", "abcde", nil},
+		"case33": {"abcde", "TestEnv11", "1", "9223372036854775807", "bcde", nil},
+		"case34": {"abcde", "TestEnv11", "4", "9223372036854775807", "e", nil},
+		"case35": {"abcde", "TestEnv11", "9223372036854775807", "9223372036854775807", "", nil},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
