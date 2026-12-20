@@ -3,6 +3,7 @@ package env
 import (
 	"math"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/aileron-projects/go-tester"
@@ -40,5 +41,25 @@ func TestSubst(t *testing.T) {
 		b, err := Subst([]byte(txt))
 		tester.AssertEqual(t, "", string(b))
 		tester.AssertEqualErr(t, &Error{Type: "expression"}, err)
+	})
+	t.Run("too large result by repeat", func(t *testing.T) {
+		t.Setenv("TestSubst_SELF", strings.Repeat("${TestSubst_SELF}", 5))
+		b, err := Subst([]byte("${TestSubst_SELF}"))
+		tester.AssertEqual(t, "", string(b))
+		tester.AssertEqualErr(t, &Error{Type: "substitution"}, err)
+	})
+	t.Run("too large result by large value", func(t *testing.T) {
+		txt := "${TestSubst_LARGE}"
+		t.Setenv("TestSubst_LARGE", strings.Repeat("a", len(txt)+maxSubstGrowth+1))
+		b, err := Subst([]byte(txt))
+		tester.AssertEqual(t, "", string(b))
+		tester.AssertEqualErr(t, &Error{Type: "substitution"}, err)
+	})
+	t.Run("large result within the limit", func(t *testing.T) {
+		txt := "${TestSubst_LARGE}"
+		t.Setenv("TestSubst_LARGE", strings.Repeat("a", len(txt)+maxSubstGrowth))
+		b, err := Subst([]byte(txt))
+		tester.AssertEqual(t, len(txt)+maxSubstGrowth, len(b))
+		tester.AssertEqualErr(t, nil, err)
 	})
 }

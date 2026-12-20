@@ -8,10 +8,10 @@ import (
 )
 
 func ExampleGetenv() {
-	os.Setenv("FOO", "foo")
-	os.Setenv("BAR", "123")
-	os.Setenv("BAZ", "true")
-	os.Setenv("ERR", "string")
+	_ = os.Setenv("FOO", "foo")
+	_ = os.Setenv("BAR", "123")
+	_ = os.Setenv("BAZ", "true")
+	_ = os.Setenv("ERR", "string")
 
 	fmt.Println(env.Getenv[string]("FOO"))
 	fmt.Println(env.Getenv[int]("BAR"))
@@ -25,10 +25,10 @@ func ExampleGetenv() {
 }
 
 func ExampleGetenvSlice() {
-	os.Setenv("FOO", "alice,bob")
-	os.Setenv("BAR", "alice|bob")
-	os.Setenv("BAZ", "123,456")
-	os.Setenv("ERR", "string")
+	_ = os.Setenv("FOO", "alice,bob")
+	_ = os.Setenv("BAR", "alice|bob")
+	_ = os.Setenv("BAZ", "123,456")
+	_ = os.Setenv("ERR", "string")
 
 	fmt.Println(env.GetenvSlice[string]("FOO", ",")) // Default delimiter is ","
 	fmt.Println(env.GetenvSlice[string]("BAR", "|")) // Custom delimiter
@@ -42,10 +42,10 @@ func ExampleGetenvSlice() {
 }
 
 func ExampleGetenvMap() {
-	os.Setenv("FOO", "key1=val1,key2=val2")
-	os.Setenv("BAR", "key1:val1|key2:val2|key3")
-	os.Setenv("BAZ", "key1=123,key2=456")
-	os.Setenv("ERR", "key=string")
+	_ = os.Setenv("FOO", "key1=val1,key2=val2")
+	_ = os.Setenv("BAR", "key1:val1|key2:val2|key3")
+	_ = os.Setenv("BAZ", "key1=123,key2=456")
+	_ = os.Setenv("ERR", "key=string")
 
 	fmt.Println(env.GetenvMap[string]("FOO", "", ""))   // Default delimiter "," and separator "="
 	fmt.Println(env.GetenvMap[string]("BAR", "|", ":")) // Custom delimiter and separator
@@ -59,9 +59,9 @@ func ExampleGetenvMap() {
 }
 
 func ExampleSubst() {
-	os.Setenv("FOO", "foo")
-	os.Setenv("BAR", "FOO")
-	os.Setenv("BAZ", "BAR")
+	_ = os.Setenv("FOO", "foo")
+	_ = os.Setenv("BAR", "FOO")
+	_ = os.Setenv("BAZ", "BAR")
 
 	b1, err := env.Subst([]byte(`\$\{FOO\}=${FOO}`))
 	fmt.Println(string(b1), err)
@@ -79,12 +79,12 @@ func ExampleSubst() {
 }
 
 func ExampleSubst_all() {
-	os.Setenv("ABC", "abcdefg")
-	os.Setenv("FOO", "foo")
-	os.Setenv("BAR", "BAR")
-	os.Setenv("ARR_X", "xxx")
-	os.Setenv("ARR_Y", "yyy")
-	os.Unsetenv("BAZ")
+	_ = os.Setenv("ABC", "abcdefg")
+	_ = os.Setenv("FOO", "foo")
+	_ = os.Setenv("BAR", "BAR")
+	_ = os.Setenv("ARR_X", "xxx")
+	_ = os.Setenv("ARR_Y", "yyy")
+	_ = os.Unsetenv("BAZ")
 
 	txt := []byte(`
 01: {parameter}                 => ${FOO}
@@ -155,12 +155,12 @@ func ExampleSubst_all() {
 }
 
 func ExampleResolve() {
-	os.Setenv("ABC", "abcdefg")
-	os.Setenv("FOO", "foo")
-	os.Setenv("BAR", "BAR")
-	os.Setenv("ARR_X", "xxx")
-	os.Setenv("ARR_Y", "yyy")
-	os.Unsetenv("BAZ")
+	_ = os.Setenv("ABC", "abcdefg")
+	_ = os.Setenv("FOO", "foo")
+	_ = os.Setenv("BAR", "BAR")
+	_ = os.Setenv("ARR_X", "xxx")
+	_ = os.Setenv("ARR_Y", "yyy")
+	_ = os.Unsetenv("BAZ")
 
 	must := func(s string, err error) string {
 		if err != nil {

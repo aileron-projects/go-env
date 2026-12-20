@@ -117,10 +117,10 @@ func parseAny(v string, kind reflect.Kind) (any, error) {
 		vv, err := strconv.ParseFloat(v, 64)
 		return vv, err
 	case reflect.Complex64:
-		vv, err := strconv.ParseComplex(v, 32)
+		vv, err := strconv.ParseComplex(v, 64)
 		return complex64(vv), err
 	case reflect.Complex128:
-		vv, err := strconv.ParseComplex(v, 64)
+		vv, err := strconv.ParseComplex(v, 128)
 		return vv, err
 	}
 	panic(fmt.Errorf("unexpected type `%s`", kind.String()))

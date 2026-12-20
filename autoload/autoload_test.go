@@ -17,7 +17,7 @@ func TestLoadIfExist(t *testing.T) {
 		tester.AssertEqual(t, nil, err)
 		loadIfExist(tmp, name)
 		tester.AssertEqual(t, "bar", os.Getenv("FOO"))
-		os.Unsetenv("FOO")
+		tester.AssertEqual(t, nil, os.Unsetenv("FOO"))
 	})
 	t.Run("file not exist", func(t *testing.T) {
 		tmp := t.TempDir()
