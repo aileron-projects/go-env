@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Load loads environment variables from files.
@@ -106,6 +107,11 @@ func LoadReaders(readers ...io.Reader) (map[string]string, error) {
 //
 //	Variable expressions:
 //		# Variable expressions are resolved. See [Resolve].
+//		# They are resolved after the entire input is parsed,
+//		# in the order of the definitions.
+//		# They are not resolved in comments.
+//		# Quotes, escapes and '#' in resolved values are not interpreted.
+//		# Use \$\{BAZ\} to write ${BAZ} literally.
 //		FOO=BAR${BAZ}
 func Parse(b []byte) (map[string]string, error) {
 	return ParseReader(bytes.NewReader(b))
@@ -121,20 +127,58 @@ func ParseReader(r io.Reader) (map[string]string, error) {
 	return envs, nil
 }
 
+// entry is a variable definition parsed from the input.
+// The value is not resolved yet.
+type entry struct {
+	name  string
+	value string // Value whose expressions are not resolved yet. See [scanValue].
+	line  int    // Line number where the definition starts.
+}
+
 // parse parses environment variables from the reader.
+// It parses the entire input first with [scan],
+// and then resolves variable expressions in the values
+// in the order of their definitions.
 // It returns only the variables defined in the input.
 // Variables assigned by ${parameter:=word} and ${parameter=word}
 // are kept in a separate map and are not returned
 // unless they are defined in the input.
 func parse(r io.Reader) (map[string]string, error) {
-	reader := bufio.NewReader(r)
+	entries, err := scan(r)
+	if err != nil {
+		return nil, err
+	}
 	envs := map[string]string{} // Variables defined in the input.
-	vars := map[string]string{} // Variables referenced while parsing. It contains envs and assigned variables.
+	vars := map[string]string{} // Variables referenced while resolving. It contains envs and assigned variables.
+	growth := 0                 // Total bytes added by substitution.
+	for _, e := range entries {
+		v, err := expand(e.value, vars)
+		if err != nil {
+			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(e.line)}
+		}
+		if growth += len(v) - len(e.value); growth > maxSubstGrowth {
+			err := errors.New("substitution result too large (limit " + strconv.Itoa(maxSubstGrowth) + " bytes in total)")
+			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(e.line)}
+		}
+		envs[e.name] = v
+		vars[e.name] = v
+	}
+	for k := range envs {
+		envs[k] = vars[k] // Reflect values assigned after the definition.
+	}
+	return envs, nil
+}
+
+// scan parses variable definitions from the reader.
+// It returns the definitions in the order of appearance.
+// Variable expressions in the values are not resolved.
+func scan(r io.Reader) ([]entry, error) {
+	reader := bufio.NewReader(r)
+	var entries []entry
 	inSingleQuote, inDoubleQuote := false, false
-	multilineName, multilineValue := "", ""
+	multiline := entry{}
 	current := 0 // Line number.
 	eof := false // End of file flag.
-	growth := 0  // Total bytes added by substitution.
 	for !eof {
 		current += 1
 		line, err := reader.ReadBytes('\n')
@@ -143,25 +187,14 @@ func parse(r io.Reader) (map[string]string, error) {
 			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
 		}
 		line = bytes.TrimSpace(line)
-		n := len(line)
-		line, err = subst(line, vars) // Resolve variable expressions if any.
-		if err != nil {
-			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
-		}
-		if growth += len(line) - n; growth > maxSubstGrowth {
-			err := errors.New("substitution result too large (limit " + strconv.Itoa(maxSubstGrowth) + " bytes in total)")
-			return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
-		}
 
 		if inSingleQuote || inDoubleQuote {
 			var val string
 			val, inSingleQuote, inDoubleQuote = scanValue(line, inSingleQuote, inDoubleQuote)
-			multilineValue += val
+			multiline.value += val
 			if !inSingleQuote && !inDoubleQuote {
-				envs[multilineName] = multilineValue
-				vars[multilineName] = multilineValue
-				multilineName = ""  // Reset variable.
-				multilineValue = "" // Reset variable.
+				entries = append(entries, multiline)
+				multiline = entry{} // Reset variable.
 			}
 		} else {
 			if rest, ok := bytes.CutPrefix(line, []byte("export")); ok && len(rest) > 0 && (rest[0] == ' ' || rest[0] == '\t') {
@@ -176,12 +209,11 @@ func parse(r io.Reader) (map[string]string, error) {
 			}
 			var val string
 			val, inSingleQuote, inDoubleQuote = scanValue(rest, inSingleQuote, inDoubleQuote)
+			e := entry{name: name, value: val, line: current}
 			if inSingleQuote || inDoubleQuote {
-				multilineName = name
-				multilineValue = val
+				multiline = e
 			} else {
-				envs[name] = val
-				vars[name] = val
+				entries = append(entries, e)
 			}
 		}
 	}
@@ -189,13 +221,10 @@ func parse(r io.Reader) (map[string]string, error) {
 	// This covers both a multiline value and a single line value
 	// on the last line without a trailing line break.
 	if inSingleQuote || inDoubleQuote {
-		err := errors.New("quotation not closed `" + multilineName + "`")
+		err := errors.New("quotation not closed `" + multiline.name + "`")
 		return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
 	}
-	for k := range envs {
-		envs[k] = vars[k] // Reflect values assigned after the definition.
-	}
-	return envs, nil
+	return entries, nil
 }
 
 // scanName scans a line and looks for the variable name.
@@ -254,6 +283,10 @@ func scanName(b []byte) (name string, rest []byte, err error) {
 // Leading white spaces are ignored unless in quotes.
 // The '#' is treated as a comment only when it is preceded by
 // a white space and is not in quotes.
+//
+// Variable expressions are not resolved.
+// The escaped '$' is replaced with [literalDollar] so that
+// it is not treated as the start of an expression.
 func scanValue(b []byte, sq, dq bool) (val string, isq, idq bool) {
 	v := make([]byte, 0, len(b))
 	escaped := false
@@ -267,30 +300,22 @@ func scanValue(b []byte, sq, dq bool) (val string, isq, idq bool) {
 	for i := start; i < len(b); i++ {
 		c := b[i]
 		if escaped {
-			protected = len(v) + 1 // The escaped character is always appended below.
-			if c == '\\' || c == '\'' || c == '"' || c == '#' {
-				v = append(v, c)
-				escaped = false
-				continue
-			}
+			escaped = false
 			if inSingleQuote || inDoubleQuote {
 				switch c {
 				case 'n':
-					v = append(v, '\n')
-					escaped = false
-					continue
+					c = '\n'
 				case 't':
-					v = append(v, '\t')
-					escaped = false
-					continue
+					c = '\t'
 				case 'r':
-					v = append(v, '\r')
-					escaped = false
-					continue
+					c = '\r'
 				}
 			}
+			if c == '$' {
+				c = literalDollar // Escaped '$' does not start an expression.
+			}
 			v = append(v, c)
-			escaped = false
+			protected = len(v) // Escaped characters are not trimmed before a comment.
 			continue
 		}
 		switch c {
@@ -324,4 +349,18 @@ func scanValue(b []byte, sq, dq bool) (val string, isq, idq bool) {
 		v = append(v, '\\')
 	}
 	return string(v), inSingleQuote, inDoubleQuote
+}
+
+// literalDollar is a '$' that is not treated as the start of
+// variable expressions. It is replaced with '$' by [expand].
+// As a limitation, NUL characters in the input are also treated as '$'.
+const literalDollar = 0
+
+// expand resolves variable expressions in the value scanned by [scanValue].
+func expand(s string, vars map[string]string) (string, error) {
+	b, err := subst([]byte(s), vars)
+	if err != nil {
+		return "", err
+	}
+	return strings.ReplaceAll(string(b), string(rune(literalDollar)), "$"), nil
 }
