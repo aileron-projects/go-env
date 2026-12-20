@@ -389,6 +389,24 @@ func TestParse(t *testing.T) {
 		tester.AssertDeepEqual(t, want, m)
 		tester.AssertEqualErr(t, nil, err)
 	})
+	t.Run("expressions in single quotations", func(t *testing.T) {
+		t.Setenv("TEST_PARSE_QUOTE", "abc")
+		txt := `
+		SINGLE='${TEST_PARSE_QUOTE}'
+		MIXED='${TEST_PARSE_QUOTE}'${TEST_PARSE_QUOTE}"${TEST_PARSE_QUOTE}"
+		MULTI='
+		${TEST_PARSE_QUOTE}
+		'
+		`
+		m, err := env.Parse([]byte(txt))
+		want := map[string]string{
+			"SINGLE": "${TEST_PARSE_QUOTE}",
+			"MIXED":  "${TEST_PARSE_QUOTE}abcabc",
+			"MULTI":  "${TEST_PARSE_QUOTE}",
+		}
+		tester.AssertDeepEqual(t, want, m)
+		tester.AssertEqualErr(t, nil, err)
+	})
 	t.Run("quotations and escapes in expressions", func(t *testing.T) {
 		t.Setenv("TEST_PARSE_QUOTE", "abc")
 		txt := `

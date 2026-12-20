@@ -109,7 +109,7 @@ func LoadReaders(readers ...io.Reader) (map[string]string, error) {
 //		# Variable expressions are resolved. See [Resolve].
 //		# They are resolved after the entire input is parsed,
 //		# in the order of the definitions.
-//		# They are not resolved in comments.
+//		# They are not resolved in single quotes or in comments.
 //		# Quotes, escapes and '#' in resolved values are not interpreted.
 //		# Use \$\{BAZ\} to write ${BAZ} literally.
 //		FOO=BAR${BAZ}
@@ -285,8 +285,8 @@ func scanName(b []byte) (name string, rest []byte, err error) {
 // a white space and is not in quotes.
 //
 // Variable expressions are not resolved.
-// The escaped '$' is replaced with [literalDollar] so that
-// it is not treated as the start of an expression.
+// The '$' that must not start an expression (escaped ones and
+// ones in single quotes) is replaced with [literalDollar].
 func scanValue(b []byte, sq, dq bool) (val string, isq, idq bool) {
 	v := make([]byte, 0, len(b))
 	escaped := false
@@ -339,6 +339,11 @@ func scanValue(b []byte, sq, dq bool) (val string, isq, idq bool) {
 			if !inSingleQuote && !inDoubleQuote && i > 0 && (b[i-1] == ' ' || b[i-1] == '\t') {
 				n := max(protected, len(bytes.TrimRight(v, " \t")))
 				return string(v[:n]), inSingleQuote, inDoubleQuote
+			}
+			v = append(v, c)
+		case '$':
+			if inSingleQuote {
+				c = literalDollar // Not resolved in single quotes.
 			}
 			v = append(v, c)
 		default:
