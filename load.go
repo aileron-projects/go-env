@@ -163,10 +163,6 @@ func parse(r io.Reader) (map[string]string, error) {
 				multilineName = ""  // Reset variable.
 				multilineValue = "" // Reset variable.
 			}
-			if eof {
-				err := errors.New("quotation not closed `" + multilineName + "`")
-				return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
-			}
 		} else {
 			if rest, ok := bytes.CutPrefix(line, []byte("export")); ok && len(rest) > 0 && (rest[0] == ' ' || rest[0] == '\t') {
 				line = bytes.TrimLeft(rest, "\t ") // "export" must be followed by white spaces.
@@ -188,6 +184,13 @@ func parse(r io.Reader) (map[string]string, error) {
 				vars[name] = val
 			}
 		}
+	}
+	// Reached EOF with an open quotation.
+	// This covers both a multiline value and a single line value
+	// on the last line without a trailing line break.
+	if inSingleQuote || inDoubleQuote {
+		err := errors.New("quotation not closed `" + multilineName + "`")
+		return nil, &Error{Inner: err, Type: "parse", Msg: "line " + strconv.Itoa(current)}
 	}
 	for k := range envs {
 		envs[k] = vars[k] // Reflect values assigned after the definition.
