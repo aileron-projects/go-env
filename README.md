@@ -104,6 +104,7 @@ one
 two
 "                 # onetwo (line breaks are removed)
 URL=http://${HOST:-localhost}:${PORT} # Expressions are expanded
+FOO='${BAR}'       # ${BAR} (not expanded in single quotes)
 FOO=${BAR}        # Expanded value is used as is. '#' and quotes in it are not interpreted
 ```
 
