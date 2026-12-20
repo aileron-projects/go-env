@@ -296,7 +296,7 @@ func env11(p, o, l string, priority map[string]string) (string, error) {
 	if length < 0 {
 		return string(r[offset:]), nil
 	}
-	if offset+length > len(r) {
+	if length > len(r)-offset { // Not offset+length > len(r) to avoid overflow.
 		return string(r[offset:]), nil
 	}
 	return string(r[offset : offset+length]), nil

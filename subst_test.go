@@ -1,6 +1,8 @@
 package env
 
 import (
+	"math"
+	"strconv"
 	"testing"
 
 	"github.com/aileron-projects/go-tester"
@@ -19,6 +21,12 @@ func TestSubst(t *testing.T) {
 		txt := `\$\{\$\{TestSubst_PTR\}\}=${${TestSubst_PTR}}`
 		b, err := Subst([]byte(txt))
 		tester.AssertEqual(t, "${${TestSubst_PTR}}=test", string(b))
+		tester.AssertEqualErr(t, nil, err)
+	})
+	t.Run("max length of substring", func(t *testing.T) {
+		txt := "${TestSubst:1:" + strconv.Itoa(math.MaxInt) + "} ${TestSubst}" // MaxInt depends on the size of int.
+		b, err := Subst([]byte(txt))
+		tester.AssertEqual(t, "est test", string(b))
 		tester.AssertEqualErr(t, nil, err)
 	})
 	t.Run("inner env error", func(t *testing.T) {

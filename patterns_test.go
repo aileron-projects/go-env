@@ -1,6 +1,8 @@
 package env
 
 import (
+	"math"
+	"strconv"
 	"testing"
 
 	"github.com/aileron-projects/go-tester"
@@ -333,6 +335,7 @@ func TestEnv10(t *testing.T) {
 
 func TestEnv11(t *testing.T) {
 	pattern := "${parameter:offset:length}"
+	maxInt := strconv.Itoa(math.MaxInt) // Depends on the size of int.
 	testCases := map[string]struct {
 		preset  string
 		p, o, l string
@@ -371,6 +374,10 @@ func TestEnv11(t *testing.T) {
 		"case29": {"abcde", "TestEnv--", "1", "2", "", syntaxError(nil, pattern, "", "")},
 		"case30": {"abcde", "TestEnv11", "x", "2", "", syntaxError(nil, pattern, "", "")},
 		"case31": {"abcde", "TestEnv11", "1", "x", "", syntaxError(nil, pattern, "", "")},
+		"case32": {"abcde", "TestEnv11", "0", maxInt, "abcde", nil},
+		"case33": {"abcde", "TestEnv11", "1", maxInt, "bcde", nil},
+		"case34": {"abcde", "TestEnv11", "4", maxInt, "e", nil},
+		"case35": {"abcde", "TestEnv11", maxInt, maxInt, "", nil},
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
