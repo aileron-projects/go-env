@@ -121,6 +121,7 @@ import _ "github.com/aileron-projects/go-env/autoload"
 1. `./application.env` is loaded if it exists.
 2. `./application-${profile}.env` is loaded if it exists,
    where `${profile}` is the value of `ENV_ACTIVE_PROFILE`.
+   It overrides the values in `application.env` and can reference them.
 
 The loaded values are set with `os.Setenv`. A file with an invalid format causes a panic.
 

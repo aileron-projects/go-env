@@ -22,24 +22,32 @@ var Envs map[string]string = nil
 var FileNotFound func(dir, name string) = nil
 
 func init() {
-	loadIfExist(EnvDir, EnvPath)
+	names := []string{EnvPath}
 	if Profile != "" {
-		path := strings.ReplaceAll(ProfilePattern, "${profile}", Profile)
-		loadIfExist(EnvDir, path)
+		names = append(names, strings.ReplaceAll(ProfilePattern, "${profile}", Profile))
 	}
+	Envs = loadIfExist(EnvDir, names...)
 }
 
-func loadIfExist(dir, name string) {
-	path := filepath.Join(dir, name)
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		if notFound := FileNotFound; notFound != nil {
-			notFound(dir, name)
+// loadIfExist loads the env files in dir that exist.
+// Later files override earlier ones, and they can reference
+// the variables in earlier files.
+// It panics if a file cannot be loaded.
+func loadIfExist(dir string, names ...string) map[string]string {
+	paths := make([]string, 0, len(names))
+	for _, name := range names {
+		path := filepath.Join(dir, name)
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			if notFound := FileNotFound; notFound != nil {
+				notFound(dir, name)
+			}
+			continue
 		}
-		return
+		paths = append(paths, path)
 	}
-	envs, err := env.Load(path)
+	envs, err := env.Load(paths...)
 	if err != nil {
 		panic(err)
 	}
-	Envs = envs
+	return envs
 }
